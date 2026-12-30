@@ -12,6 +12,7 @@ import {
   Calendar,
   LayoutGrid,
   Table2,
+  FileDown,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
@@ -27,6 +28,7 @@ import { db, parseFirestoreErrorMessage } from '../lib/firebase';
 import { formatDateID, formatRupiah, generateCode, todayISO } from '../lib/format';
 import { clampString, VALIDATION_LIMITS } from '../lib/validation';
 import { logAuditEvent } from '../lib/audit';
+import { exportMembersMatrixToPDF } from '../lib/exports';
 import { MemberDuesMatrix, type MatrixMemberRow } from '../components/MemberDuesMatrix';
 import type { MemberRecord, MemberStatus } from '../types';
 
@@ -53,6 +55,7 @@ export function MembersPage() {
   const [detail, setDetail] = useState<MemberRecord | null>(null);
   const [deleting, setDeleting] = useState<MemberRecord | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -275,6 +278,24 @@ export function MembersPage() {
     return `https://wa.me/${intl}`;
   };
 
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await exportMembersMatrixToPDF({
+        settings,
+        members: matrixRows,
+        year: matrixYear,
+        monthlyTargetAmount,
+        generatedBy: adminProfile?.name || user?.displayName || user?.email || 'Admin',
+      });
+      showToast('Daftar anggota (PDF) berhasil diunduh.');
+    } catch {
+      showToast('Gagal mengekspor daftar anggota ke PDF.', 'error');
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
   if (!settings.enableMembers) {
     return (
       <SectionCard>
@@ -296,16 +317,31 @@ export function MembersPage() {
             {members.filter((m) => m.status === 'Aktif').length} anggota aktif dari total {members.length} anggota terdaftar
           </p>
         </div>
-        {canWrite && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={openAdd}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#65A30D] hover:bg-[#365314] text-white text-xs font-semibold rounded-xl cursor-pointer"
+            onClick={handleExportPdf}
+            disabled={exportingPdf || matrixRows.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-[#E5E7EB] hover:bg-[#F8FAF7] text-[#374151] text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-50"
           >
-            <Plus className="w-3.5 h-3.5" />
-            Tambah Anggota
+            {exportingPdf ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#65A30D]" />
+            ) : (
+              <FileDown className="w-3.5 h-3.5 text-[#65A30D]" />
+            )}
+            Ekspor PDF
           </button>
-        )}
+          {canWrite && (
+            <button
+              type="button"
+              onClick={openAdd}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#65A30D] hover:bg-[#365314] text-white text-xs font-semibold rounded-xl cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Tambah Anggota
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Filters & View Toggle */}

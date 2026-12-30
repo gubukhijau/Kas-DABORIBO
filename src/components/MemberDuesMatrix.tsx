@@ -30,7 +30,7 @@ interface MemberDuesMatrixProps {
   onEmptyAction?: () => void;
 }
 
-const MONTHS = [
+export const MATRIX_MONTHS = [
   { short: 'JAN', full: 'Januari' },
   { short: 'FEB', full: 'Februari' },
   { short: 'MAR', full: 'Maret' },
@@ -44,6 +44,8 @@ const MONTHS = [
   { short: 'NOV', full: 'November' },
   { short: 'DES', full: 'Desember' },
 ] as const;
+
+const MONTHS = MATRIX_MONTHS;
 
 const MONTH_NAME_MATCHERS = [
   ['januari', 'january', 'jan'],
@@ -99,28 +101,33 @@ function resolvePaymentMonth(pay: PublicMemberPaymentItem, targetYear: number): 
   return null;
 }
 
-export function MemberDuesMatrix({
-  members,
-  year,
-  monthlyTargetAmount,
-  mode,
-  onViewMember,
-  onEditMember,
-  onDeleteMember,
-  onSelectMonthCell,
-  emptyActionLabel,
-  onEmptyAction,
-}: MemberDuesMatrixProps) {
-  const computedRows = useMemo(() => {
-    return members.map((member) => {
-      const cells: Array<{
-        monthIndex: number;
-        status: 'lunas' | 'sebagian' | 'belum';
-        paid: number;
-        due: number;
-        dateLabel: string;
-        payments: PublicMemberPaymentItem[];
-      }> = MONTHS.map((_, monthIndex) => ({
+export interface ComputedMatrixCell {
+  monthIndex: number;
+  status: 'lunas' | 'sebagian' | 'belum';
+  paid: number;
+  due: number;
+  dateLabel: string;
+  payments: PublicMemberPaymentItem[];
+}
+
+export interface ComputedMatrixRow {
+  member: MatrixMemberRow;
+  cells: ComputedMatrixCell[];
+  paidMonthsCount: number;
+  partialMonthsCount: number;
+  missingMonths: number;
+  totalPaidYear: number;
+  remainingAmount: number;
+}
+
+export function computeMemberMatrixRows(
+  members: MatrixMemberRow[],
+  year: number,
+  monthlyTargetAmount: number
+): ComputedMatrixRow[] {
+  return members
+    .map((member) => {
+      const cells: ComputedMatrixCell[] = MONTHS.map((_, monthIndex) => ({
         monthIndex,
         status: 'belum',
         paid: 0,
@@ -161,7 +168,8 @@ export function MemberDuesMatrix({
         }
       });
 
-      const annualTarget = monthlyTargetAmount > 0 ? monthlyTargetAmount * 12 : cells.reduce((s, c) => s + c.due, 0);
+      const annualTarget =
+        monthlyTargetAmount > 0 ? monthlyTargetAmount * 12 : cells.reduce((s, c) => s + c.due, 0);
       const remainingAmount = Math.max(0, annualTarget - totalPaidYear);
       const missingMonths = Math.max(0, 12 - paidMonthsCount);
 
@@ -174,13 +182,32 @@ export function MemberDuesMatrix({
         totalPaidYear,
         remainingAmount,
       };
-    }).sort((a, b) => {
+    })
+    .sort((a, b) => {
       if (b.paidMonthsCount !== a.paidMonthsCount) return b.paidMonthsCount - a.paidMonthsCount;
       if (b.totalPaidYear !== a.totalPaidYear) return b.totalPaidYear - a.totalPaidYear;
-      if (b.partialMonthsCount !== a.partialMonthsCount) return b.partialMonthsCount - a.partialMonthsCount;
+      if (b.partialMonthsCount !== a.partialMonthsCount)
+        return b.partialMonthsCount - a.partialMonthsCount;
       return a.member.fullName.localeCompare(b.member.fullName, 'id');
     });
-  }, [members, year, monthlyTargetAmount]);
+}
+
+export function MemberDuesMatrix({
+  members,
+  year,
+  monthlyTargetAmount,
+  mode,
+  onViewMember,
+  onEditMember,
+  onDeleteMember,
+  onSelectMonthCell,
+  emptyActionLabel,
+  onEmptyAction,
+}: MemberDuesMatrixProps) {
+  const computedRows = useMemo(
+    () => computeMemberMatrixRows(members, year, monthlyTargetAmount),
+    [members, year, monthlyTargetAmount]
+  );
 
   if (members.length === 0) {
     return (

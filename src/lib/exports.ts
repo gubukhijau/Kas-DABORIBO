@@ -2,6 +2,11 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import * as XLSX from 'xlsx';
 import { formatDateID, formatRupiah, todayISO } from './format';
+import {
+  computeMemberMatrixRows,
+  MATRIX_MONTHS,
+  type MatrixMemberRow,
+} from '../components/MemberDuesMatrix';
 import type {
   AppSettings,
   Category,
@@ -527,4 +532,225 @@ export function exportFullBackupExcel(data: {
   );
 
   XLSX.writeFile(wb, `remako-daboribo-backup-${todayISO()}.xlsx`);
+}
+
+export interface MembersMatrixPDFPayload {
+  settings: AppSettings;
+  members: MatrixMemberRow[];
+  year: number;
+  monthlyTargetAmount: number;
+  generatedBy: string;
+}
+
+export async function exportMembersMatrixToPDF(payload: MembersMatrixPDFPayload): Promise<void> {
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const logoData = await loadImageAsDataUrl(payload.settings.logoUrl);
+
+  // Header brand block matching the main financial report PDF
+  doc.setFillColor(248, 250, 247);
+  doc.rect(0, 0, pageWidth, 28, 'F');
+  doc.setDrawColor(101, 163, 13);
+  doc.setLineWidth(0.6);
+  doc.line(12, 28, pageWidth - 12, 28);
+
+  let textStartX = 12;
+  if (logoData) {
+    try {
+      doc.addImage(logoData, 'PNG', 12, 5, 18, 18);
+      textStartX = 34;
+    } catch {
+      textStartX = 12;
+    }
+  }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(13.5);
+  doc.setTextColor(54, 83, 20);
+  doc.text(payload.settings.organizationName || 'REMAKO DABORIBO', textStartX, 12.5);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(75, 85, 99);
+  doc.text(payload.settings.appSubtitle || 'Sistem Informasi Keuangan Online', textStartX, 17.5);
+  if (payload.settings.address || payload.settings.contactPhone) {
+    const contact = [payload.settings.address, payload.settings.contactPhone]
+      .filter(Boolean)
+      .join(' · ');
+    doc.setFontSize(7.5);
+    doc.text(contact, textStartX, 22);
+  }
+
+  // Right-aligned print metadata
+  doc.setFontSize(8);
+  doc.setTextColor(107, 114, 128);
+  doc.text(`Tanggal Cetak: ${formatDateID(todayISO())}`, pageWidth - 12, 12, { align: 'right' });
+  doc.text(`Dicetak oleh: ${payload.generatedBy}`, pageWidth - 12, 17, { align: 'right' });
+
+  // Title & subtitle
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.setTextColor(31, 41, 55);
+  doc.text(`Daftar Anggota & Rekap Iuran Tahun ${payload.year}`, 12, 36.5);
+
+  const computedRows = computeMemberMatrixRows(
+    payload.members,
+    payload.year,
+    payload.monthlyTargetAmount
+  );
+
+  const totalMembers = computedRows.length;
+  const totalLunas12 = computedRows.filter((r) => r.missingMonths === 0).length;
+  const totalPaidAll = computedRows.reduce((s, r) => s + r.totalPaidYear, 0);
+  const totalRemainingAll = computedRows.reduce((s, r) => s + r.remainingAmount, 0);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(107, 114, 128);
+  doc.text(
+    'Diurutkan berdasarkan peringkat iuran terbanyak & lunas (klasemen)',
+    12,
+    41.5
+  );
+
+  // Compact 4-box summary bar
+  const boxY = 45.5;
+  const boxW = (pageWidth - 24 - 9) / 4;
+  const summaryItems = [
+    { label: 'Total Anggota', value: `${totalMembers} Orang`, color: [31, 41, 55] },
+    { label: 'Lunas 12 Bulan', value: `${totalLunas12} Orang`, color: [101, 163, 13] },
+    { label: 'Total Terbayar', value: formatRupiah(totalPaidAll), color: [54, 83, 20] },
+    { label: 'Total Sisa Kurang', value: formatRupiah(totalRemainingAll), color: [185, 28, 28] },
+  ];
+
+  summaryItems.forEach((item, idx) => {
+    const x = 12 + idx * (boxW + 3);
+    doc.setFillColor(255, 255, 255);
+    doc.setDrawColor(229, 231, 235);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(x, boxY, boxW, 14.5, 2, 2, 'FD');
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.2);
+    doc.setTextColor(107, 114, 128);
+    doc.text(item.label, x + 3.5, boxY + 5.2);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(item.color[0], item.color[1], item.color[2]);
+    doc.text(item.value, x + 3.5, boxY + 11.2);
+  });
+
+  // 12-Month Matrix Table
+  const headRow = [
+    'Rank',
+    'Nama Anggota',
+    ...MATRIX_MONTHS.map((m) => m.short),
+    'Terbayar',
+    'Sisa Kurang',
+    'Status',
+  ];
+
+  const bodyRows = computedRows.map((row, idx) => [
+    String(idx + 1),
+    `${row.member.fullName} (${row.paidMonthsCount}/12)`,
+    ...row.cells.map((c) => (c.status === 'lunas' ? 'L' : c.status === 'sebagian' ? 'S' : '-')),
+    formatRupiah(row.totalPaidYear),
+    formatRupiah(row.remainingAmount),
+    row.missingMonths === 0 ? 'Lunas 12 Bln' : `Kurang ${row.missingMonths} Bln`,
+  ]);
+
+  const monthColStyles: Record<number, { cellWidth: number; halign: 'center' }> = {};
+  for (let i = 0; i < 12; i++) {
+    monthColStyles[2 + i] = { cellWidth: 11.5, halign: 'center' };
+  }
+
+  autoTable(doc, {
+    startY: 64.5,
+    head: [headRow],
+    body:
+      bodyRows.length > 0
+        ? bodyRows
+        : [['-', 'Belum ada data anggota.', ...Array(12).fill('-'), '-', '-', '-']],
+    styles: {
+      fontSize: 7.4,
+      cellPadding: 2.3,
+      textColor: [31, 41, 55],
+      lineColor: [229, 231, 235],
+      lineWidth: 0.15,
+      valign: 'middle',
+    },
+    headStyles: {
+      fillColor: [54, 83, 20],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      halign: 'center',
+      fontSize: 7.2,
+    },
+    columnStyles: {
+      0: { cellWidth: 11, halign: 'center', fontStyle: 'bold' },
+      1: { cellWidth: 46, halign: 'left' },
+      ...monthColStyles,
+      14: { cellWidth: 25, halign: 'right', fontStyle: 'bold' },
+      15: { cellWidth: 25, halign: 'right', fontStyle: 'bold' },
+      16: { cellWidth: 24, halign: 'center' },
+    },
+    didParseCell: (data) => {
+      if (data.section === 'body') {
+        const colIdx = data.column.index;
+        const val = String(data.cell.raw || '');
+        if (colIdx >= 2 && colIdx <= 13) {
+          if (val === 'L') {
+            data.cell.styles.fillColor = [236, 247, 217];
+            data.cell.styles.textColor = [54, 83, 20];
+            data.cell.styles.fontStyle = 'bold';
+          } else if (val === 'S') {
+            data.cell.styles.fillColor = [254, 243, 199];
+            data.cell.styles.textColor = [146, 64, 14];
+            data.cell.styles.fontStyle = 'bold';
+          } else {
+            data.cell.styles.textColor = [156, 163, 175];
+          }
+        } else if (colIdx === 14) {
+          data.cell.styles.textColor = [101, 163, 13];
+        } else if (colIdx === 15) {
+          const isZero = val === 'Rp0' || val === 'Rp 0';
+          data.cell.styles.textColor = isZero ? [101, 163, 13] : [185, 28, 28];
+        } else if (colIdx === 16) {
+          if (val === 'Lunas 12 Bln') {
+            data.cell.styles.textColor = [54, 83, 20];
+            data.cell.styles.fontStyle = 'bold';
+          } else {
+            data.cell.styles.textColor = [180, 83, 9];
+          }
+        }
+      }
+    },
+    margin: { left: 12, right: 12 },
+  });
+
+  // Simple legend below the table (NO signatures as requested)
+  const finalY =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 120;
+  if (finalY + 8 < doc.internal.pageSize.getHeight() - 12) {
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(107, 114, 128);
+    doc.text('Keterangan kolom bulan:   L = Lunas   ·   S = Sebagian   ·   - = Belum Bayar', 12, finalY + 6.5);
+  }
+
+  // Page numbering
+  const pageCount = doc.getNumberOfPages();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(7.5);
+    doc.setTextColor(156, 163, 175);
+    doc.text(
+      `${payload.settings.footerText || 'REMAKO DABORIBO'} — Halaman ${i} dari ${pageCount}`,
+      pageWidth / 2,
+      doc.internal.pageSize.getHeight() - 7,
+      { align: 'center' }
+    );
+  }
+
+  doc.save(`daftar-anggota-iuran-${payload.year}-${todayISO()}.pdf`);
 }
