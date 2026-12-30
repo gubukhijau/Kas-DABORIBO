@@ -185,19 +185,184 @@ export async function exportReportToPDF(payload: FinancialReportPayload): Promis
     margin: { left: 14, right: 14 },
   });
 
-  // Closing balance footer callout
-  const finalY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 120;
-  if (finalY < 260) {
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(10);
-    doc.setTextColor(54, 83, 20);
-    doc.text(
-      `Saldo Akhir Periode: ${formatRupiah(payload.closingBalance)}`,
-      pageWidth - 14,
-      finalY + 9,
-      { align: 'right' }
-    );
+  // Closing balance footer callout & 3-column signature block
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const orgName = payload.settings.organizationName || 'REMAKO DABORIBO';
+  const lastTableY =
+    (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 120;
+
+  let calloutY = lastTableY + 9;
+  const sigCardHeight = 52;
+  const needsNewPage = calloutY + 10 + sigCardHeight > pageHeight - 16;
+
+  if (needsNewPage) {
+    doc.addPage();
+    calloutY = 22;
   }
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(10);
+  doc.setTextColor(54, 83, 20);
+  doc.text(
+    `Saldo Akhir Periode: ${formatRupiah(payload.closingBalance)}`,
+    pageWidth - 14,
+    calloutY,
+    { align: 'right' }
+  );
+
+  // Elegant 3-column signature card matching the REMAKO DABORIBO light lime-green theme
+  const sigX = 14;
+  const sigW = pageWidth - 28;
+  const sigY = calloutY + 8;
+
+  // Card background & border
+  doc.setFillColor(250, 253, 247);
+  doc.setDrawColor(217, 230, 195);
+  doc.setLineWidth(0.35);
+  doc.roundedRect(sigX, sigY, sigW, sigCardHeight, 2.5, 2.5, 'FD');
+
+  // Slim top accent bar
+  doc.setFillColor(101, 163, 13);
+  doc.rect(sigX + 0.5, sigY, sigW - 1, 1.4, 'F');
+
+  // Card header strip
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(7.5);
+  doc.setTextColor(54, 83, 20);
+  doc.text('PENGESAHAN LAPORAN KEUANGAN', sigX + 5, sigY + 7);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(7.2);
+  doc.setTextColor(107, 114, 128);
+  doc.text(`Tanggal: ${formatDateID(todayISO())}`, sigX + sigW - 5, sigY + 7, { align: 'right' });
+
+  doc.setDrawColor(229, 231, 235);
+  doc.setLineWidth(0.25);
+  doc.line(sigX + 4, sigY + 9.8, sigX + sigW - 4, sigY + 9.8);
+
+  const colW = sigW / 2;
+  const signers = [
+    {
+      role: 'SEKRETARIS',
+      name: 'Ujang',
+      sub: `Sekretaris · ${orgName}`,
+      accent: [101, 163, 13] as [number, number, number],
+      signature: 'ujang' as const,
+    },
+    {
+      role: 'BENDAHARA',
+      name: 'Toif M.',
+      sub: `Bendahara · ${orgName}`,
+      accent: [54, 83, 20] as [number, number, number],
+      signature: 'toif' as const,
+    },
+  ];
+
+  const drawDummySignature = (kind: 'ujang' | 'toif', cx: number, baselineY: number) => {
+    doc.setDrawColor(30, 41, 59);
+    doc.setLineWidth(0.55);
+    doc.setLineCap('round');
+    doc.setLineJoin('round');
+
+    if (kind === 'ujang') {
+      // Stylized cursive signature stroke for Ujang
+      doc.lines(
+        [
+          [1.5, 6.2, 4.5, 6.8, 6.2, -1.6],
+          [1.1, -3.4, 2.4, 4.4, 4.1, 2.1],
+          [2.4, -4.2, 4.6, -2.4, 5.6, 1.4],
+          [2.0, 2.4, 5.2, 1.6, 9.2, -1.1],
+        ],
+        cx - 13,
+        baselineY - 8.5,
+        [1, 1],
+        'S',
+        false
+      );
+      // Flowing underline flourish
+      doc.setLineWidth(0.4);
+      doc.lines(
+        [[6, -0.4, 14, -1.3, 21.5, -2.1]],
+        cx - 10,
+        baselineY - 1.8,
+        [1, 1],
+        'S',
+        false
+      );
+    } else {
+      // Stylized cursive signature stroke for Toif M.
+      // Top crossbar of T
+      doc.lines(
+        [[4.8, -1.1, 9.6, -0.7, 12.8, -1.5]],
+        cx - 14.5,
+        baselineY - 11.2,
+        [1, 1],
+        'S',
+        false
+      );
+      // Main flowing stem + loops
+      doc.lines(
+        [
+          [-1.5, 4.4, -3.4, 8.2, -1.0, 9.2],
+          [2.2, 0.8, 3.8, -5.2, 5.6, -4.2],
+          [1.7, 1.0, 1.1, 5.0, 3.5, 4.0],
+          [2.2, -1.0, 3.4, -7.0, 5.1, -6.0],
+          [1.4, 0.8, -0.4, 6.8, 1.9, 5.8],
+          [2.7, -1.2, 4.4, -4.0, 7.0, -2.6],
+        ],
+        cx - 8.2,
+        baselineY - 11.2,
+        [1, 1],
+        'S',
+        false
+      );
+      doc.setFillColor(30, 41, 59);
+      doc.circle(cx + 14.8, baselineY - 4.2, 0.45, 'F');
+    }
+  };
+
+  signers.forEach((signer, idx) => {
+    const colStartX = sigX + idx * colW;
+    const centerX = colStartX + colW / 2;
+
+    // Subtle vertical divider between columns
+    if (idx > 0) {
+      doc.setDrawColor(229, 231, 235);
+      doc.setLineWidth(0.25);
+      doc.line(colStartX, sigY + 13.5, colStartX, sigY + sigCardHeight - 5);
+    }
+
+    // Role title
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(signer.accent[0], signer.accent[1], signer.accent[2]);
+    doc.text(signer.role, centerX, sigY + 16, { align: 'center' });
+
+    // Stylized dummy signature above the underline
+    const lineY = sigY + 35.5;
+    drawDummySignature(signer.signature, centerX, lineY - 0.8);
+
+    // Crisp underline with small endpoint dots
+    const lineHalfW = 24;
+    doc.setDrawColor(signer.accent[0], signer.accent[1], signer.accent[2]);
+    doc.setLineWidth(0.45);
+    doc.line(centerX - lineHalfW, lineY, centerX + lineHalfW, lineY);
+    doc.setFillColor(signer.accent[0], signer.accent[1], signer.accent[2]);
+    doc.circle(centerX - lineHalfW, lineY, 0.55, 'F');
+    doc.circle(centerX + lineHalfW, lineY, 0.55, 'F');
+
+    // Signer Name
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.setTextColor(31, 41, 55);
+    doc.text(signer.name, centerX, sigY + 41.5, { align: 'center' });
+
+    // Subtitle
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(6.8);
+    doc.setTextColor(107, 114, 128);
+    doc.text(signer.sub, centerX, sigY + 46, { align: 'center', maxWidth: colW - 10 });
+  });
 
   // Page numbering
   const pageCount = doc.getNumberOfPages();
