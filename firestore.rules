@@ -1,0 +1,541 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net — deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Helper Primitives ----------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null &&
+        request.auth.token.email is string &&
+        request.auth.token.email_verified == true;
+    }
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+    function emailToAdminId(email) {
+      return email.lower().replace('[^a-z0-9]', '_');
+    }
+    function adminDocPath() {
+      return /databases/$(database)/documents/administrators/$(emailToAdminId(userEmail()));
+    }
+    function isBootstrappedAdmin() {
+      return isSignedIn() && userEmail() == 'tutorial.cs4@gmail.com';
+    }
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(adminDocPath()) &&
+        get(adminDocPath()).data.active == true
+      );
+    }
+    function isWriteAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(adminDocPath()) &&
+        get(adminDocPath()).data.active == true &&
+        get(adminDocPath()).data.role in ['super_admin', 'admin', 'bendahara']
+      );
+    }
+    function isSuperAdmin() {
+      return isBootstrappedAdmin() || (
+        isSignedIn() &&
+        exists(adminDocPath()) &&
+        get(adminDocPath()).data.active == true &&
+        get(adminDocPath()).data.role == 'super_admin'
+      );
+    }
+    function isIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+    function isOptionalString(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+    function isValidRole(role) {
+      return role in ['super_admin', 'admin', 'bendahara', 'viewer'];
+    }
+    function isValidPaymentMethod(method) {
+      return method in ['Tunai', 'Transfer Bank', 'QRIS', 'E-Wallet', 'Lainnya'];
+    }
+
+    // ---------- Entity Validators ----------
+    function isValidAdministrator(data) {
+      return data.keys().hasAll(['email', 'name', 'role', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['email', 'name', 'role', 'active', 'photoURL', 'notes', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        isValidRole(data.role) &&
+        data.active is bool &&
+        isOptionalString(data, 'photoURL', 500) &&
+        isOptionalString(data, 'notes', 300) &&
+        data.createdBy is string && data.createdBy.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSetting(data) {
+      return data.keys().hasAll(['appName', 'currency', 'enableMembers', 'initialBalance', 'fiscalYear', 'updatedBy', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'organizationName', 'appName', 'appSubtitle', 'logoUrl', 'address',
+          'contactPhone', 'contactEmail', 'description', 'footerText', 'primaryColor',
+          'currency', 'enableMembers', 'initialBalance', 'bookkeepingStartDate',
+          'fiscalPeriod', 'fiscalYear', 'updatedBy', 'updatedAt'
+        ]) &&
+        isOptionalString(data, 'organizationName', 120) &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+        isOptionalString(data, 'appSubtitle', 120) &&
+        isOptionalString(data, 'logoUrl', 500) &&
+        isOptionalString(data, 'address', 300) &&
+        isOptionalString(data, 'contactPhone', 40) &&
+        isOptionalString(data, 'contactEmail', 160) &&
+        isOptionalString(data, 'description', 500) &&
+        isOptionalString(data, 'footerText', 200) &&
+        (!( 'primaryColor' in data ) || (data.primaryColor is string && data.primaryColor.size() == 7 && data.primaryColor.matches('^#[0-9a-fA-F]{6}$'))) &&
+        data.currency == 'IDR' &&
+        data.enableMembers is bool &&
+        (data.initialBalance is int || data.initialBalance is float) &&
+        data.initialBalance >= 0 && data.initialBalance <= 10000000000000 &&
+        (!( 'bookkeepingStartDate' in data ) || isIsoDate(data.bookkeepingStartDate)) &&
+        (!( 'fiscalPeriod' in data ) || data.fiscalPeriod in ['bulanan', 'triwulan', 'tahunan']) &&
+        data.fiscalYear is int && data.fiscalYear >= 2000 && data.fiscalYear <= 2100 &&
+        data.updatedBy is string && data.updatedBy.size() <= 160 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasAll(['name', 'type', 'active', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'type', 'description', 'active', 'isSystem', 'createdBy', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.type in ['income', 'expense'] &&
+        isOptionalString(data, 'description', 240) &&
+        data.active is bool &&
+        (!( 'isSystem' in data ) || data.isSystem is bool) &&
+        data.createdBy is string && data.createdBy.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll(['transactionId', 'date', 'type', 'categoryId', 'title', 'description', 'amount', 'paymentMethod', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'transactionId', 'date', 'type', 'categoryId', 'title', 'description',
+          'amount', 'paymentMethod', 'proofUrl', 'memberId', 'dueId', 'paymentId',
+          'createdBy', 'createdByName', 'updatedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.transactionId is string && data.transactionId.size() >= 2 && data.transactionId.size() <= 40 && data.transactionId.matches('^[A-Za-z0-9\\-_]+$') &&
+        isIsoDate(data.date) &&
+        data.type in ['income', 'expense'] &&
+        isValidId(data.categoryId) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.description is string && data.description.size() <= 600 &&
+        (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 1000000000000 &&
+        isValidPaymentMethod(data.paymentMethod) &&
+        isOptionalString(data, 'proofUrl', 500) &&
+        isOptionalString(data, 'memberId', 128) &&
+        isOptionalString(data, 'dueId', 128) &&
+        isOptionalString(data, 'paymentId', 128) &&
+        data.createdBy is string && data.createdBy.size() <= 160 &&
+        isOptionalString(data, 'createdByName', 120) &&
+        data.updatedBy is string && data.updatedBy.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll(['memberCode', 'fullName', 'whatsapp', 'address', 'joinDate', 'status', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['memberCode', 'fullName', 'whatsapp', 'address', 'joinDate', 'status', 'notes', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.memberCode is string && data.memberCode.size() >= 2 && data.memberCode.size() <= 40 && data.memberCode.matches('^[A-Za-z0-9\\-_]+$') &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.whatsapp is string && data.whatsapp.size() <= 30 &&
+        data.address is string && data.address.size() <= 300 &&
+        isIsoDate(data.joinDate) &&
+        data.status in ['Aktif', 'Nonaktif'] &&
+        isOptionalString(data, 'notes', 400) &&
+        data.createdBy is string && data.createdBy.size() <= 160 &&
+        data.updatedBy is string && data.updatedBy.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDue(data) {
+      return data.keys().hasAll(['name', 'amount', 'period', 'frequency', 'active', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['name', 'amount', 'period', 'frequency', 'dueDate', 'description', 'active', 'targetCount', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 100000000000 &&
+        data.period is string && data.period.size() >= 1 && data.period.size() <= 40 &&
+        data.frequency in ['Bulanan', 'Tahunan', 'Insidental'] &&
+        (!( 'dueDate' in data ) || data.dueDate == '' || isIsoDate(data.dueDate)) &&
+        isOptionalString(data, 'description', 400) &&
+        data.active is bool &&
+        (!( 'targetCount' in data ) || (data.targetCount is int && data.targetCount >= 0 && data.targetCount <= 100000)) &&
+        data.createdBy is string && data.createdBy.size() <= 160 &&
+        data.updatedBy is string && data.updatedBy.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll(['dueId', 'payerName', 'period', 'amountDue', 'amountPaid', 'status', 'paymentDate', 'paymentMethod', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['dueId', 'memberId', 'payerName', 'period', 'amountDue', 'amountPaid', 'status', 'paymentDate', 'paymentMethod', 'transactionId', 'notes', 'createdBy', 'updatedBy', 'createdAt', 'updatedAt']) &&
+        isValidId(data.dueId) &&
+        isOptionalString(data, 'memberId', 128) &&
+        data.payerName is string && data.payerName.size() >= 1 && data.payerName.size() <= 120 &&
+        data.period is string && data.period.size() >= 1 && data.period.size() <= 40 &&
+        (data.amountDue is int || data.amountDue is float) && data.amountDue > 0 && data.amountDue <= 100000000000 &&
+        (data.amountPaid is int || data.amountPaid is float) && data.amountPaid >= 0 && data.amountPaid <= 100000000000 &&
+        data.status in ['Lunas', 'Sebagian', 'Belum Lunas'] &&
+        isIsoDate(data.paymentDate) &&
+        isValidPaymentMethod(data.paymentMethod) &&
+        isOptionalString(data, 'transactionId', 128) &&
+        isOptionalString(data, 'notes', 400) &&
+        data.createdBy is string && data.createdBy.size() <= 160 &&
+        data.updatedBy is string && data.updatedBy.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBalanceAdjustment(data) {
+      return data.keys().hasAll(['previousBalance', 'newBalance', 'delta', 'reason', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['previousBalance', 'newBalance', 'delta', 'reason', 'createdBy', 'createdByName', 'createdAt']) &&
+        (data.previousBalance is int || data.previousBalance is float) && data.previousBalance >= 0 &&
+        (data.newBalance is int || data.newBalance is float) && data.newBalance >= 0 && data.newBalance <= 10000000000000 &&
+        (data.delta is int || data.delta is float) &&
+        data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 400 &&
+        data.createdBy is string && data.createdBy.size() <= 160 &&
+        isOptionalString(data, 'createdByName', 120) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['adminEmail', 'adminName', 'action', 'entityType', 'summary', 'createdAt']) &&
+        data.keys().hasOnly(['adminEmail', 'adminName', 'action', 'entityType', 'entityId', 'summary', 'createdAt']) &&
+        data.adminEmail is string && data.adminEmail.size() <= 160 &&
+        data.adminName is string && data.adminName.size() <= 120 &&
+        data.action in [
+          'LOGIN', 'LOGOUT',
+          'CREATE_TRANSACTION', 'UPDATE_TRANSACTION', 'DELETE_TRANSACTION',
+          'CREATE_CATEGORY', 'UPDATE_CATEGORY', 'DELETE_CATEGORY',
+          'CREATE_MEMBER', 'UPDATE_MEMBER', 'DELETE_MEMBER',
+          'CREATE_DUE', 'UPDATE_DUE', 'DELETE_DUE',
+          'CREATE_PAYMENT', 'UPDATE_PAYMENT', 'DELETE_PAYMENT',
+          'UPDATE_SETTINGS', 'ADJUST_BALANCE',
+          'CREATE_ADMIN', 'UPDATE_ADMIN', 'DELETE_ADMIN',
+          'EXPORT_REPORT', 'CREATE_BACKUP'
+        ] &&
+        data.entityType is string && data.entityType.size() <= 60 &&
+        isOptionalString(data, 'entityId', 128) &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBackup(data) {
+      return data.keys().hasAll(['format', 'label', 'createdBy', 'createdAt']) &&
+        data.keys().hasOnly(['format', 'label', 'recordCounts', 'createdBy', 'createdByName', 'createdAt']) &&
+        data.format in ['JSON', 'XLSX', 'PDF'] &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 140 &&
+        (!( 'recordCounts' in data ) || data.recordCounts is map) &&
+        data.createdBy is string && data.createdBy.size() <= 160 &&
+        isOptionalString(data, 'createdByName', 120) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPublicSummary(data) {
+      return data.keys().hasAll(['appName', 'fiscalYear', 'initialBalance', 'totalIncome', 'totalExpense', 'currentBalance', 'transactionCount', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'organizationName', 'appName', 'appSubtitle', 'logoUrl', 'footerText',
+          'fiscalYear', 'initialBalance', 'totalIncome', 'totalExpense',
+          'currentBalance', 'transactionCount', 'monthlyDueAmount', 'updatedAt'
+        ]) &&
+        isOptionalString(data, 'organizationName', 120) &&
+        data.appName is string && data.appName.size() >= 1 && data.appName.size() <= 80 &&
+        isOptionalString(data, 'appSubtitle', 120) &&
+        isOptionalString(data, 'logoUrl', 500) &&
+        isOptionalString(data, 'footerText', 200) &&
+        data.fiscalYear is int && data.fiscalYear >= 2000 && data.fiscalYear <= 2100 &&
+        (data.initialBalance is int || data.initialBalance is float) &&
+        (data.totalIncome is int || data.totalIncome is float) &&
+        (data.totalExpense is int || data.totalExpense is float) &&
+        (data.currentBalance is int || data.currentBalance is float) &&
+        data.transactionCount is int && data.transactionCount >= 0 &&
+        (!( 'monthlyDueAmount' in data ) || ((data.monthlyDueAmount is int || data.monthlyDueAmount is float) && data.monthlyDueAmount >= 0)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicLedger(data) {
+      return data.keys().hasAll(['transactionId', 'date', 'type', 'categoryName', 'title', 'amount', 'paymentMethod', 'updatedAt']) &&
+        data.keys().hasOnly([
+          'transactionId', 'date', 'type', 'categoryName', 'title',
+          'description', 'amount', 'paymentMethod', 'updatedAt'
+        ]) &&
+        data.transactionId is string && data.transactionId.size() >= 2 && data.transactionId.size() <= 40 && data.transactionId.matches('^[A-Za-z0-9\\-_]+$') &&
+        isIsoDate(data.date) &&
+        data.type in ['income', 'expense'] &&
+        data.categoryName is string && data.categoryName.size() >= 1 && data.categoryName.size() <= 80 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        isOptionalString(data, 'description', 300) &&
+        (data.amount is int || data.amount is float) && data.amount > 0 && data.amount <= 1000000000000 &&
+        isValidPaymentMethod(data.paymentMethod) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPublicMember(data) {
+      return data.keys().hasAll(['memberCode', 'fullName', 'status', 'totalPaid', 'paymentsCount', 'lastPaymentDate', 'payments', 'updatedAt']) &&
+        data.keys().hasOnly(['memberCode', 'fullName', 'status', 'totalPaid', 'paymentsCount', 'lastPaymentDate', 'payments', 'updatedAt']) &&
+        data.memberCode is string && data.memberCode.size() >= 2 && data.memberCode.size() <= 40 && data.memberCode.matches('^[A-Za-z0-9\\-_]+$') &&
+        data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+        data.status in ['Aktif', 'Nonaktif'] &&
+        (data.totalPaid is int || data.totalPaid is float) && data.totalPaid >= 0 &&
+        data.paymentsCount is int && data.paymentsCount >= 0 &&
+        data.lastPaymentDate is string && (data.lastPaymentDate == '' || isIsoDate(data.lastPaymentDate)) &&
+        data.payments is list && data.payments.size() <= 24 &&
+        (data.payments.size() == 0 || data.payments[0] is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------- Administrators Collection ----------
+    match /administrators/{adminId} {
+      // Allow a verified signed-in user to check ONLY their own admin doc for login gating
+      allow get: if isSignedIn() && isValidId(adminId) && (adminId == emailToAdminId(userEmail()) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isValidAdministrator(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().email == incoming().email.lower() &&
+        adminId == emailToAdminId(incoming().email) &&
+        (
+          isSuperAdmin() ||
+          (isBootstrappedAdmin() && incoming().email == userEmail())
+        );
+      allow update: if isValidId(adminId) && isValidAdministrator(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().email == existing().email &&
+        incoming().updatedAt == request.time &&
+        (
+          (isSuperAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'role', 'active', 'photoURL', 'notes', 'updatedAt'])) ||
+          (isAdmin() && adminId == emailToAdminId(userEmail()) && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoURL', 'updatedAt']))
+        );
+      allow delete: if isValidId(adminId) && isSuperAdmin() && existing().email != 'tutorial.cs4@gmail.com';
+    }
+
+    // ---------- Settings Collection ----------
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(settingId) && isValidSetting(incoming()) &&
+        isSuperAdmin() &&
+        incoming().updatedBy == userEmail() &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(settingId) && isValidSetting(incoming()) &&
+        isWriteAdmin() &&
+        incoming().updatedBy == userEmail() &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'organizationName', 'appName', 'appSubtitle', 'logoUrl', 'address',
+          'contactPhone', 'contactEmail', 'description', 'footerText', 'primaryColor',
+          'currency', 'enableMembers', 'initialBalance', 'bookkeepingStartDate',
+          'fiscalPeriod', 'fiscalYear', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // ---------- Categories Collection ----------
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(categoryId) && isValidCategory(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdBy == userEmail() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(categoryId) && isValidCategory(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'description', 'active', 'isSystem', 'updatedAt']);
+      allow delete: if isValidId(categoryId) && isWriteAdmin() && existing().isSystem != true;
+    }
+
+    // ---------- Transactions Collection ----------
+    match /transactions/{transactionId} {
+      allow get: if isValidId(transactionId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(transactionId) && isValidTransaction(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdBy == userEmail() &&
+        incoming().updatedBy == userEmail() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/categories/$(incoming().categoryId));
+      allow update: if isValidId(transactionId) && isValidTransaction(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().transactionId == existing().transactionId &&
+        incoming().updatedBy == userEmail() &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/categories/$(incoming().categoryId)) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'date', 'type', 'categoryId', 'title', 'description', 'amount',
+          'paymentMethod', 'proofUrl', 'memberId', 'dueId', 'paymentId',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(transactionId) && isWriteAdmin();
+    }
+
+    // ---------- Members Collection (PII Protected) ----------
+    match /members/{memberId} {
+      allow get: if isValidId(memberId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(memberId) && isValidMember(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdBy == userEmail() &&
+        incoming().updatedBy == userEmail() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(memberId) && isValidMember(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().memberCode == existing().memberCode &&
+        incoming().updatedBy == userEmail() &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'whatsapp', 'address', 'joinDate', 'status', 'notes',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(memberId) && isWriteAdmin();
+    }
+
+    // ---------- Dues Collection ----------
+    match /dues/{dueId} {
+      allow get: if isValidId(dueId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(dueId) && isValidDue(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdBy == userEmail() &&
+        incoming().updatedBy == userEmail() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(dueId) && isValidDue(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().updatedBy == userEmail() &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'amount', 'period', 'frequency', 'dueDate', 'description',
+          'active', 'targetCount', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(dueId) && isWriteAdmin();
+    }
+
+    // ---------- Payments Collection ----------
+    match /payments/{paymentId} {
+      allow get: if isValidId(paymentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(paymentId) && isValidPayment(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdBy == userEmail() &&
+        incoming().updatedBy == userEmail() &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/dues/$(incoming().dueId));
+      allow update: if isValidId(paymentId) && isValidPayment(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().createdBy == existing().createdBy &&
+        incoming().dueId == existing().dueId &&
+        incoming().updatedBy == userEmail() &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'memberId', 'payerName', 'period', 'amountDue', 'amountPaid',
+          'status', 'paymentDate', 'paymentMethod', 'transactionId', 'notes',
+          'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if isValidId(paymentId) && isWriteAdmin();
+    }
+
+    // ---------- Balance Adjustments (Immutable History) ----------
+    match /balance_adjustments/{adjustmentId} {
+      allow get: if isValidId(adjustmentId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(adjustmentId) && isValidBalanceAdjustment(incoming()) &&
+        isWriteAdmin() &&
+        incoming().createdBy == userEmail() &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---------- Audit Logs (Strictly Immutable) ----------
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(logId) && isValidAuditLog(incoming()) &&
+        isAdmin() &&
+        incoming().adminEmail == userEmail() &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---------- Backups History ----------
+    match /backups/{backupId} {
+      allow get: if isValidId(backupId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(backupId) && isValidBackup(incoming()) &&
+        isAdmin() &&
+        incoming().createdBy == userEmail() &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // ---------- Public Transparency Views (Non-PII, Read-Only for Public) ----------
+    match /public_summary/overview {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if isWriteAdmin() &&
+        isValidPublicSummary(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /public_summary/{docId} {
+      allow get: if isValidId(docId);
+      allow list: if false;
+      allow create, update: if isValidId(docId) && isWriteAdmin() &&
+        isValidPublicSummary(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /public_ledger/{transactionId} {
+      allow get: if isValidId(transactionId);
+      allow list: if true;
+      allow create, update: if isValidId(transactionId) && isWriteAdmin() &&
+        isValidPublicLedger(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(transactionId) && isWriteAdmin();
+    }
+
+    match /public_members/{memberId} {
+      allow get: if isValidId(memberId);
+      allow list: if true;
+      allow create, update: if isValidId(memberId) && isWriteAdmin() &&
+        isValidPublicMember(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(memberId) && isWriteAdmin();
+    }
+  }
+}

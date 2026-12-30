@@ -1,0 +1,6 @@
+{
+  "name": "REMAKO DABORIBO",
+  "description": "Sistem Informasi Keuangan Online untuk mengelola kas, iuran, pemasukan, pengeluaran, anggota, dan laporan keuangan secara digital dan realtime.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

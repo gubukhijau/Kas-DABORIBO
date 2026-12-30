@@ -1,0 +1,661 @@
+{
+  "entities": {
+    "Administrator": {
+      "title": "Administrator",
+      "description": "Authorized Google accounts permitted to access and manage REMAKO DABORIBO.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Lowercase Google email address."
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Display name of the administrator."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "admin", "bendahara", "viewer"],
+          "description": "Role-based access level."
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the administrator account is currently enabled."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional profile picture URL from Google Sign-In."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Optional administrative notes."
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "UID or email of creator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": ["email", "name", "role", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Setting": {
+      "title": "Setting",
+      "description": "System identity, financial period, initial balance, and appearance configuration.",
+      "type": "object",
+      "properties": {
+        "organizationName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "appName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "appSubtitle": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "contactPhone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "contactEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "footerText": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "primaryColor": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["IDR"]
+        },
+        "enableMembers": {
+          "type": "boolean"
+        },
+        "initialBalance": {
+          "type": "number"
+        },
+        "bookkeepingStartDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "fiscalPeriod": {
+          "type": "string",
+          "enum": ["bulanan", "triwulan", "tahunan"]
+        },
+        "fiscalYear": {
+          "type": "integer"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["appName", "currency", "enableMembers", "initialBalance", "fiscalYear", "updatedBy", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Income and expense transaction categories.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "isSystem": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "type", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial cash income and expense ledger entries.",
+      "type": "object",
+      "properties": {
+        "transactionId": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9\\-_]+$"
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["income", "expense"]
+        },
+        "categoryId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "amount": {
+          "type": "number"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Tunai", "Transfer Bank", "QRIS", "E-Wallet", "Lainnya"]
+        },
+        "proofUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "dueId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "paymentId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["transactionId", "date", "type", "categoryId", "title", "description", "amount", "paymentMethod", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Organization member directory records (PII restricted to admins).",
+      "type": "object",
+      "properties": {
+        "memberCode": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[A-Za-z0-9\\-_]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "joinDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Aktif", "Nonaktif"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["memberCode", "fullName", "whatsapp", "address", "joinDate", "status", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Due": {
+      "title": "Due",
+      "description": "Dues type, nominal target, and collection period definitions.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "frequency": {
+          "type": "string",
+          "enum": ["Bulanan", "Tahunan", "Insidental"]
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "targetCount": {
+          "type": "integer"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["name", "amount", "period", "frequency", "active", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Individual dues payment records linked to dues and optional members.",
+      "type": "object",
+      "properties": {
+        "dueId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "memberId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "payerName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "period": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "amountDue": {
+          "type": "number"
+        },
+        "amountPaid": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Lunas", "Sebagian", "Belum Lunas"]
+        },
+        "paymentDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Tunai", "Transfer Bank", "QRIS", "E-Wallet", "Lainnya"]
+        },
+        "transactionId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dueId", "payerName", "period", "amountDue", "amountPaid", "status", "paymentDate", "paymentMethod", "createdBy", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "BalanceAdjustment": {
+      "title": "BalanceAdjustment",
+      "description": "Recorded manual corrections to opening balance with mandatory notes.",
+      "type": "object",
+      "properties": {
+        "previousBalance": {
+          "type": "number"
+        },
+        "newBalance": {
+          "type": "number"
+        },
+        "delta": {
+          "type": "number"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["previousBalance", "newBalance", "delta", "reason", "createdBy", "createdAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit trail for all administrator actions.",
+      "type": "object",
+      "properties": {
+        "adminEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "adminName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "LOGIN",
+            "LOGOUT",
+            "CREATE_TRANSACTION",
+            "UPDATE_TRANSACTION",
+            "DELETE_TRANSACTION",
+            "CREATE_CATEGORY",
+            "UPDATE_CATEGORY",
+            "DELETE_CATEGORY",
+            "CREATE_MEMBER",
+            "UPDATE_MEMBER",
+            "DELETE_MEMBER",
+            "CREATE_DUE",
+            "UPDATE_DUE",
+            "DELETE_DUE",
+            "CREATE_PAYMENT",
+            "UPDATE_PAYMENT",
+            "DELETE_PAYMENT",
+            "UPDATE_SETTINGS",
+            "ADJUST_BALANCE",
+            "CREATE_ADMIN",
+            "UPDATE_ADMIN",
+            "DELETE_ADMIN",
+            "EXPORT_REPORT",
+            "CREATE_BACKUP"
+          ]
+        },
+        "entityType": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "entityId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["adminEmail", "adminName", "action", "entityType", "summary", "createdAt"]
+    },
+    "Backup": {
+      "title": "Backup",
+      "description": "Record of exported data backups and snapshots.",
+      "type": "object",
+      "properties": {
+        "format": {
+          "type": "string",
+          "enum": ["JSON", "XLSX", "PDF"]
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "recordCounts": {
+          "type": "object"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdByName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["format", "label", "createdBy", "createdAt"]
+    },
+    "PublicSummary": {
+      "title": "PublicSummary",
+      "description": "Non-PII public financial overview snapshot visible to all visitors.",
+      "type": "object",
+      "properties": {
+        "organizationName": { "type": "string", "maxLength": 120 },
+        "appName": { "type": "string", "maxLength": 80 },
+        "appSubtitle": { "type": "string", "maxLength": 120 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "footerText": { "type": "string", "maxLength": 200 },
+        "fiscalYear": { "type": "integer" },
+        "initialBalance": { "type": "number" },
+        "totalIncome": { "type": "number" },
+        "totalExpense": { "type": "number" },
+        "currentBalance": { "type": "number" },
+        "transactionCount": { "type": "integer" },
+        "monthlyDueAmount": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["appName", "fiscalYear", "initialBalance", "totalIncome", "totalExpense", "currentBalance", "transactionCount", "updatedAt"]
+    },
+    "PublicLedger": {
+      "title": "PublicLedger",
+      "description": "Sanitized non-PII transaction entries displayed on the public balance and monthly report page.",
+      "type": "object",
+      "properties": {
+        "transactionId": { "type": "string", "maxLength": 40, "pattern": "^[A-Za-z0-9\\-_]+$" },
+        "date": { "type": "string", "maxLength": 10, "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+        "type": { "type": "string", "enum": ["income", "expense"] },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "title": { "type": "string", "maxLength": 140 },
+        "description": { "type": "string", "maxLength": 300 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Tunai", "Transfer Bank", "QRIS", "E-Wallet", "Lainnya"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["transactionId", "date", "type", "categoryName", "title", "amount", "paymentMethod", "updatedAt"]
+    },
+    "PublicMember": {
+      "title": "PublicMember",
+      "description": "Sanitized non-PII member directory with dues payment dates for public transparency (no phone/address/email).",
+      "type": "object",
+      "properties": {
+        "memberCode": { "type": "string", "maxLength": 40, "pattern": "^[A-Za-z0-9\\-_]+$" },
+        "fullName": { "type": "string", "maxLength": 120 },
+        "status": { "type": "string", "enum": ["Aktif", "Nonaktif"] },
+        "totalPaid": { "type": "number" },
+        "paymentsCount": { "type": "integer" },
+        "lastPaymentDate": { "type": "string", "maxLength": 10 },
+        "payments": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberCode", "fullName", "status", "totalPaid", "paymentsCount", "lastPaymentDate", "payments", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/administrators/{adminId}": {
+      "schema": { "$ref": "#/entities/Administrator" },
+      "description": "Authorized Google administrator directory."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/Setting" },
+      "description": "Global application, financial period, and appearance settings."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Transaction income and expense categories."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Main cash ledger of income and expense records."
+    },
+    "/members/{memberId}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Organization member directory (PII protected)."
+    },
+    "/dues/{dueId}": {
+      "schema": { "$ref": "#/entities/Due" },
+      "description": "Dues schedules, types, and target amounts."
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Member dues payments and statuses."
+    },
+    "/balance_adjustments/{adjustmentId}": {
+      "schema": { "$ref": "#/entities/BalanceAdjustment" },
+      "description": "Immutable history of opening balance corrections."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable administrator activity log."
+    },
+    "/backups/{backupId}": {
+      "schema": { "$ref": "#/entities/Backup" },
+      "description": "History of system backups and data exports."
+    },
+    "/public_summary/{docId}": {
+      "schema": { "$ref": "#/entities/PublicSummary" },
+      "description": "Publicly readable non-PII financial summary snapshot."
+    },
+    "/public_ledger/{transactionId}": {
+      "schema": { "$ref": "#/entities/PublicLedger" },
+      "description": "Publicly readable sanitized transaction ledger for balance and monthly reports."
+    },
+    "/public_members/{memberId}": {
+      "schema": { "$ref": "#/entities/PublicMember" },
+      "description": "Publicly readable sanitized member names and dues payment dates."
+    }
+  }
+}
