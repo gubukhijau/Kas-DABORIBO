@@ -18,6 +18,9 @@ import {
   Database,
   Loader2,
   Scale,
+  Upload,
+  FileSpreadsheet,
+  CheckCircle2,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
@@ -44,6 +47,12 @@ import {
 import { clampString, isValidEmail, isValidSafeUrl, VALIDATION_LIMITS } from '../lib/validation';
 import { logAuditEvent } from '../lib/audit';
 import { exportFullBackupExcel, exportFullBackupJSON } from '../lib/exports';
+import {
+  fetchAttachedCsvText,
+  importBukuKasCsvToFirestore,
+  previewBukuKasCsv,
+  type CsvImportResult,
+} from '../lib/csvImport';
 import type { Administrator, AdminRole, Category, FiscalPeriod, TransactionType } from '../types';
 
 type SettingsTab = 'identity' | 'finance' | 'admins' | 'appearance' | 'data';
@@ -107,6 +116,10 @@ export function SettingsPage() {
   const [newInitBalance, setNewInitBalance] = useState(settings.initialBalance);
   const [balReason, setBalReason] = useState('');
   const [balSaving, setBalSaving] = useState(false);
+
+  // CSV import state
+  const [csvBusy, setCsvBusy] = useState(false);
+  const [csvResult, setCsvResult] = useState<CsvImportResult | null>(null);
 
   // Category modal
   const [catModalOpen, setCatModalOpen] = useState(false);
@@ -411,6 +424,49 @@ export function SettingsPage() {
     } catch (err) {
       showToast(parseFirestoreErrorMessage(err), 'error');
     }
+  };
+
+  const runCsvImport = async (csvText: string) => {
+    if (!user?.email) return;
+    setCsvBusy(true);
+    setCsvResult(null);
+    try {
+      const preview = previewBukuKasCsv(csvText);
+      if (preview.totalRows === 0) {
+        showToast('Tidak ada baris data valid di dalam file CSV.', 'error');
+        return;
+      }
+      const res = await importBukuKasCsvToFirestore({
+        csvText,
+        adminEmail: user.email,
+        adminName: adminProfile?.name || user.displayName || user.email,
+      });
+      setCsvResult(res);
+      showToast(
+        `Impor selesai: ${res.createdMembers} anggota, ${res.createdTransactions} transaksi, ${res.createdPayments} iuran baru.`
+      );
+    } catch (err) {
+      showToast(parseFirestoreErrorMessage(err), 'error');
+    } finally {
+      setCsvBusy(false);
+    }
+  };
+
+  const handleImportAttachedCsv = async () => {
+    try {
+      const text = await fetchAttachedCsvText();
+      await runCsvImport(text);
+    } catch (err) {
+      showToast(parseFirestoreErrorMessage(err), 'error');
+    }
+  };
+
+  const handleImportCustomCsvFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    await runCsvImport(text);
   };
 
   return (
@@ -1000,6 +1056,72 @@ export function SettingsPage() {
               </div>
             </div>
           </SectionCard>
+
+          {canWrite && (
+            <SectionCard
+              title="Impor Data Buku Kas (CSV)"
+              subtitle="Masukkan data anggota, seluruh transaksi, dan alokasi iuran 12 bulan ke database Firestore secara aman tanpa duplikasi"
+            >
+              <div className="space-y-4">
+                <div className="p-5 rounded-2xl bg-[#FAFDF7] border border-[#BEF264] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-white border border-[#D9F99D] flex items-center justify-center text-[#65A30D] shrink-0">
+                      <FileSpreadsheet className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-semibold text-[#365314]">
+                        Buku Kas Remako Daboribo 2026 (Terlampir)
+                      </h4>
+                      <p className="text-xs text-[#4B5563] mt-0.5 leading-relaxed">
+                        Otomatis membuat <strong>37 anggota</strong>, mengimpor <strong>70 transaksi</strong> asli, serta mengalokasikan iuran Rp10.000/bulan (Jan–Des 2026) untuk tampilan klasemen. Aman dijalankan ulang karena data yang sudah ada tidak akan diduplikasi.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={csvBusy}
+                      onClick={handleImportAttachedCsv}
+                      className="inline-flex items-center gap-2 px-4 py-2.5 bg-[#65A30D] hover:bg-[#365314] text-white text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-60 whitespace-nowrap"
+                    >
+                      {csvBusy ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Upload className="w-3.5 h-3.5" />
+                      )}
+                      {csvBusy ? 'Mengimpor...' : 'Impor CSV 2026'}
+                    </button>
+                    <label className="inline-flex items-center gap-2 px-3.5 py-2.5 bg-white border border-[#E5E7EB] hover:bg-[#F9FAFB] text-[#374151] text-xs font-medium rounded-xl cursor-pointer whitespace-nowrap">
+                      <Upload className="w-3.5 h-3.5 text-[#65A30D]" />
+                      Pilih File CSV Lain
+                      <input
+                        type="file"
+                        accept=".csv,text/csv"
+                        disabled={csvBusy}
+                        onChange={handleImportCustomCsvFile}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {csvResult && (
+                  <div className="p-4 rounded-xl bg-[#F0F9DE] border border-[#BEF264] text-xs text-[#365314] space-y-1.5">
+                    <p className="font-semibold flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 text-[#65A30D]" />
+                      Hasil Impor Terakhir
+                    </p>
+                    <p className="tabular-nums">
+                      Anggota baru: <strong>{csvResult.createdMembers}</strong> · Transaksi baru:{' '}
+                      <strong>{csvResult.createdTransactions}</strong> · Alokasi iuran baru:{' '}
+                      <strong>{csvResult.createdPayments}</strong> · Data dilewati (sudah ada):{' '}
+                      <strong>{csvResult.skippedExisting}</strong>
+                    </p>
+                  </div>
+                )}
+              </div>
+            </SectionCard>
+          )}
 
           <SectionCard title="Riwayat Backup" subtitle="Catatan backup yang pernah dibuat oleh administrator" noPadding>
             {backups.length === 0 ? (

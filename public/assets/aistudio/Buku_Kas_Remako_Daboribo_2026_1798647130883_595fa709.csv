@@ -1,0 +1,71 @@
+ID,Tanggal,Tipe,Kategori,Keterangan,Sumber/Penerima,Metode,Nominal (Rp),Status
+329fee80-b789-45e6-ad65-31110f8f1acb,2026-12-27,PEMASUKAN,iuran,"Iuran Desember 2026 - Wahyo","Wahyo",Transfer Bank,20000,aktif
+025b7dec-c139-41f6-a9bf-981ddcb88299,2026-12-26,PENGELUARAN,sosial,"Bantuan sosial kelurga besar Remako Daboribo","Bp Samsul",Tunai,305000,aktif
+13a72544-73cf-4702-9beb-32137837cafc,2026-12-25,PENGELUARAN,sosial,"Bantuan sosial kelurga besar Remako Daboribo","Pa Guru Hayi",Tunai,305000,aktif
+85f502fb-bc20-4db4-90d4-676db3a7634c,2026-12-13,PEMASUKAN,iuran,"Iuran Desember 2026 - Susanto","Susanto",Transfer Bank,20000,aktif
+f2daea8f-060f-4603-be6c-9bde4f9d9b18,2026-12-13,PEMASUKAN,iuran,"Iuran Desember 2026 - Dedi Sengod","Dedi Sengod",Transfer Bank,20000,aktif
+d427f687-638c-4bd9-bf1c-274a2b88b2e2,2026-12-13,PEMASUKAN,iuran,"Iuran Desember 2026 - Opik Castra","Opik Castra",Transfer Bank,120000,aktif
+c17f8fba-5b2c-450b-9255-c6312b91ce89,2026-12-12,PEMASUKAN,iuran,"Iuran Desember 2026 - Bewok","Bewok",Transfer Bank,10000,aktif
+6a7f71d8-f9ff-4407-88b7-02f50a93f5f9,2026-12-06,PEMASUKAN,iuran,"Iuran Desember 2026 - Irin","Irin",Transfer Bank,20000,aktif
+2def7b9a-b1b6-44ea-8365-13f5a072ad4f,2026-12-06,PEMASUKAN,iuran,"Iuran Desember 2026 - Susanto","Susanto",Transfer Bank,40000,aktif
+fc710ed2-4188-481a-ac83-6ecf0f930a8e,2026-12-06,PEMASUKAN,iuran,"Iuran Desember 2026 - Wahri","Wahri",Transfer Bank,20000,aktif
+2b7885ef-7606-4cb6-8d05-9ff713a122ff,2026-12-06,PEMASUKAN,iuran,"Iuran Desember 2026 - Sadel","Sadel",Transfer Bank,30000,aktif
+cb0f5a75-2259-4814-84b9-ed27593b2cd3,2026-11-30,PEMASUKAN,iuran,"Iuran November 2026 - Toif M.","Toif M.",Transfer Bank,10000,aktif
+6bfe3b89-30be-4aba-ad9d-9b1cfad0c887,2026-11-18,PEMASUKAN,iuran,"Iuran November 2026 - Irin","Irin",Transfer Bank,10000,aktif
+4b6aa861-f5e2-43a2-b6d1-b58bc59ef10d,2026-11-18,PEMASUKAN,iuran,"Iuran November 2026 - Pandu","Pandu",Transfer Bank,30000,aktif
+3ae0b84b-aa03-47f1-8c21-35e6d8fbaffb,2026-11-11,PEMASUKAN,iuran,"Iuran November 2026 - Wahirin Jojo","Wahirin Jojo",Transfer Bank,20000,aktif
+eeaafa7b-0147-46d6-adf1-9b76380a75b7,2026-11-11,PEMASUKAN,iuran,"Iuran November 2026 - Pa Tusdi","Pa Tusdi",Transfer Bank,120000,aktif
+f8848101-fc4c-4810-bdbf-f95f7c99beef,2026-11-08,PEMASUKAN,iuran,"Iuran November 2026 - Pak Guru Hayi","Pak Guru Hayi",Transfer Bank,20000,aktif
+35c03330-d8ff-4020-83bc-779707ab7fc7,2026-11-03,PEMASUKAN,iuran,"Iuran November 2026 - Pak Guru Bayu","Pak Guru Bayu",Transfer Bank,20000,aktif
+3dde2422-7ec3-43e7-983b-8bf6afb2c109,2026-11-03,PEMASUKAN,iuran,"Iuran November 2026 - Somad","Somad",Transfer Bank,10000,aktif
+35282ace-abc8-464d-9a61-b900557f09f5,2026-11-03,PEMASUKAN,iuran,"Iuran November 2026 - Bewok","Bewok",Transfer Bank,10000,aktif
+3fbfc090-eda7-4e94-8609-4a1b30e7bbf1,2026-10-27,PEMASUKAN,iuran,"Iuran Oktober 2026 - Toif M.","Toif M.",Transfer Bank,10000,aktif
+e9ba3e31-c046-448b-9595-4d3bf5b69505,2026-10-25,PEMASUKAN,iuran,"Iuran Oktober 2026 - Wahyo","Wahyo",Transfer Bank,10000,aktif
+87278233-1f78-4169-bfcd-d561426d9f51,2026-10-25,PEMASUKAN,iuran,"Iuran Oktober 2026 - Samsul","Samsul",Transfer Bank,10000,aktif
+1c6d7422-dfbd-44ec-8533-2fa4e1aa0d54,2026-10-25,PEMASUKAN,iuran,"Iuran Oktober 2026 - Iboy","Iboy",Transfer Bank,100000,aktif
+8dddc308-7ee1-4b17-b2a7-ba2743264a94,2026-10-21,PEMASUKAN,iuran,"Iuran Oktober 2026 - Ujang","Ujang",Transfer Bank,20000,aktif
+7f673f60-2c8f-49c8-8c48-17eb7e904cb7,2026-10-17,PEMASUKAN,iuran,"Iuran Oktober 2026 - Irin","Irin",Transfer Bank,10000,aktif
+4f03aee0-6de0-48d7-8f62-2448990a15a0,2026-10-17,PEMASUKAN,iuran,"Iuran Oktober 2026 - Dedi Sengod","Dedi Sengod",Transfer Bank,20000,aktif
+e6b6ae48-8a24-49dd-8cd1-b3aaaec410b9,2026-10-17,PEMASUKAN,iuran,"Iuran Oktober 2026 - Somad","Somad",Transfer Bank,20000,aktif
+f66f94a7-96cb-4418-9611-1b43a4c14384,2026-10-09,PEMASUKAN,iuran,"Iuran Oktober 2026 - Bewok","Bewok",Transfer Bank,10000,aktif
+93125390-20f9-46d9-a6a7-681454c0381b,2026-10-03,PEMASUKAN,iuran,"Iuran Oktober 2026 - Dedi Balong","Dedi Balong",Transfer Bank,120000,aktif
+f712842b-6999-442e-aa0c-08e404b31334,2026-10-03,PEMASUKAN,iuran,"Iuran Oktober 2026 - Cimit","Cimit",Transfer Bank,50000,aktif
+b5a96a6c-1c5a-4439-8429-9d35cb78fd5e,2026-10-03,PEMASUKAN,iuran,"Iuran Oktober 2026 - Wahyo","Wahyo",Transfer Bank,20000,aktif
+7e1174ed-7fda-432b-9921-d5b108af08b8,2026-10-01,PEMASUKAN,iuran,"Iuran Oktober 2026 - Bruno","Bruno",Transfer Bank,20000,aktif
+f81eef2b-b527-44eb-b5db-8ca6fe9bbb63,2026-10-01,PEMASUKAN,iuran,"Iuran Oktober 2026 - Irod","Irod",Transfer Bank,50000,aktif
+70019455-b44e-43c7-9e5c-637d8a640256,2026-10-01,PEMASUKAN,iuran,"Iuran Oktober 2026 - Iman","Iman",Transfer Bank,50000,aktif
+18ed6858-c068-42e7-b262-ab66c0ceac86,2026-09-29,PEMASUKAN,iuran,"Iuran September 2026 - Kamil M.","Kamil M.",Transfer Bank,20000,aktif
+6e603d11-53bd-4f2c-85ee-c1f601a6362e,2026-09-12,PEMASUKAN,iuran,"Iuran September 2026 - Dedi Sengod","Dedi Sengod",Transfer Bank,20000,aktif
+dc1867b3-6d5f-49dd-80e1-dff3f8ac4bbc,2026-09-12,PEMASUKAN,iuran,"Iuran September 2026 - Hajarudin","Hajarudin",Transfer Bank,30000,aktif
+65b0b584-cfe0-4db6-98db-6449677aca02,2026-09-12,PEMASUKAN,iuran,"Iuran September 2026 - Amim","Amim",Transfer Bank,120000,aktif
+0def9c2d-a4b4-4c27-98c6-14a06d58c66a,2026-09-11,PEMASUKAN,iuran,"Iuran September 2026 - Toro","Toro",Transfer Bank,30000,aktif
+4407c642-40d0-4ec3-bbc9-cdf1c3d03c45,2026-09-09,PEMASUKAN,iuran,"Iuran September 2026 - Syukron","Syukron",Transfer Bank,60000,aktif
+b64c8963-f0e8-4eab-921c-d3354e26f0f9,2026-09-09,PEMASUKAN,iuran,"Iuran September 2026 - Yunus","Yunus",Transfer Bank,20000,aktif
+fead1701-ce47-4cb2-bb9c-cdb4f05f3ae2,2026-09-09,PEMASUKAN,iuran,"Iuran September 2026 - Unan","Unan",Transfer Bank,50000,aktif
+b6a934cf-e34f-46c0-b324-74d0c6368e7e,2026-09-08,PEMASUKAN,iuran,"Iuran September 2026 - Pak Guru Bayu","Pak Guru Bayu",Transfer Bank,20000,aktif
+abb1115f-85f0-4888-bb7a-449aa8d6cc9d,2026-09-08,PEMASUKAN,iuran,"Iuran September 2026 - Asep","Asep",Transfer Bank,20000,aktif
+08486d47-3706-43fc-944f-da5990c3c325,2026-09-08,PEMASUKAN,iuran,"Iuran September 2026 - Wahyo","Wahyo",Transfer Bank,20000,aktif
+9326b790-0eef-48d6-94df-a2f871337a23,2026-09-08,PEMASUKAN,iuran,"Iuran September 2026 - Pak Guru Hayi","Pak Guru Hayi",Transfer Bank,10000,aktif
+1836cdfe-8973-4c07-b27d-414c498eea79,2026-09-08,PEMASUKAN,iuran,"Iuran September 2026 - Ujang","Ujang",Transfer Bank,20000,aktif
+b9fc269b-cc16-4397-b21b-1c1888018e4b,2026-09-08,PEMASUKAN,iuran,"Iuran September 2026 - Toif M.","Toif M.",Transfer Bank,11000,aktif
+4b9ce18e-5d64-416d-a408-5ba1de6fb717,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Ading","Ading",Transfer Bank,50000,aktif
+0bd05217-8e90-44a6-b88e-179a4dc4d802,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Epul","Epul",Transfer Bank,20000,aktif
+2c801765-0222-4913-bca9-b3c613d160ba,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Cimit","Cimit",Transfer Bank,20000,aktif
+53f28134-bef8-44bb-8a3d-0bdbb584cae0,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Ilham Maulana","Ilham Maulana",Transfer Bank,20000,aktif
+821df383-f8cd-48f9-bd94-720731a76d89,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Sadel","Sadel",Transfer Bank,20000,aktif
+4322a1de-3e8e-4835-8153-6630f14771c3,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Akim Ebeh","Akim Ebeh",Transfer Bank,20000,aktif
+00abb3ac-2a53-4b82-a920-0120b4e11bb8,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Pandu","Pandu",Transfer Bank,20000,aktif
+8ab742a1-d7f6-4dd3-b5cf-7e2d418d5615,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Wahri","Wahri",Transfer Bank,30000,aktif
+1e91231e-e179-45b8-a4fb-79078f47fe17,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Iman","Iman",Transfer Bank,20000,aktif
+9f3c0de9-28ec-4392-b2d0-c26ba91c024c,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Irod","Irod",Transfer Bank,20000,aktif
+a4f53f0f-a957-45a9-aedb-9b5695dcb2c2,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Bruno","Bruno",Transfer Bank,20000,aktif
+2af0432c-816d-444c-8a99-6c4aa07e2e23,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Wahirin Jojo","Wahirin Jojo",Transfer Bank,20000,aktif
+9f570bd4-3b56-4675-ac73-bf364f213ae0,2026-09-07,PEMASUKAN,iuran,"Iuran September 2026 - Somad","Somad",Transfer Bank,20000,aktif
+892ba9dc-aa89-400b-bbc5-08efbe7151bd,2026-09-06,PENGELUARAN,sosial,"Donasi musibah anggota yang sakit","Kas",Tunai,100000,aktif
+1f388c25-57cc-44e6-8522-7600c1bbde26,2026-09-06,PEMASUKAN,iuran,"Iuran September 2026 - Sadut","Sadut",Transfer Bank,60000,aktif
+32e6bc39-ded8-4005-b895-0d8b33b0c63e,2026-09-06,PEMASUKAN,iuran,"Iuran September 2026 - Irin","Irin",Transfer Bank,10000,aktif
+ca47deb7-4397-47bf-9a8d-35a4a932bf3b,2026-09-06,PEMASUKAN,iuran,"Iuran September 2026 - Samsul","Samsul",Transfer Bank,20000,aktif
+a3aafe0b-383f-45fb-9811-2b5235a2d184,2026-09-06,PEMASUKAN,iuran,"Iuran September 2026 - Bewok","Bewok",Transfer Bank,10000,aktif
+daf3030f-c03c-478b-9315-b32b9c0d77b6,2026-09-06,PEMASUKAN,iuran,"Iuran September 2026 - Ery","Ery",Transfer Bank,50000,aktif
+504e20bf-6b82-4257-b08d-ba25a44dd967,2026-09-06,PEMASUKAN,iuran,"Iuran September 2026 - Akim Ebeh","Akim Ebeh",Transfer Bank,10000,aktif
+a09edd88-29e5-4c2c-b5b5-4499090c1a3c,2026-09-01,PEMASUKAN,lainnya,"Sisa Donasi","Kas Masuk",Tunai,149000,aktif

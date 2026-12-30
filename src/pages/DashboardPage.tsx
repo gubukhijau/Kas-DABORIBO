@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Wallet,
   TrendingUp,
@@ -11,6 +11,8 @@ import {
   ArrowUpRight,
   ArrowDownRight,
   ShieldCheck,
+  Upload,
+  Loader2,
 } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -28,7 +30,10 @@ import {
   Legend,
 } from 'recharts';
 import { useApp } from '../context/AppContext';
+import { useToast } from '../components/Toast';
 import { SectionCard, EmptyState } from '../components/UI';
+import { fetchAttachedCsvText, importBukuKasCsvToFirestore } from '../lib/csvImport';
+import { parseFirestoreErrorMessage } from '../lib/firebase';
 import {
   formatDateID,
   formatMonthYearID,
@@ -50,8 +55,34 @@ interface DashboardPageProps {
 }
 
 export function DashboardPage({ onNavigate, onQuickAction }: DashboardPageProps) {
-  const { settings, summary, transactions, categories, auditLogs, dataLoading, canWrite } = useApp();
+  const { settings, summary, transactions, categories, auditLogs, dataLoading, canWrite, user, adminProfile } = useApp();
+  const { showToast } = useToast();
+  const [importingCsv, setImportingCsv] = useState(false);
   const currentMonth = todayISO().slice(0, 7);
+  const hasCsvImported = useMemo(
+    () => transactions.some((t) => t.id.startsWith('csv_')),
+    [transactions]
+  );
+
+  const handleQuickCsvImport = async () => {
+    if (!user?.email) return;
+    setImportingCsv(true);
+    try {
+      const csvText = await fetchAttachedCsvText();
+      const result = await importBukuKasCsvToFirestore({
+        csvText,
+        adminEmail: user.email,
+        adminName: adminProfile?.name || user.displayName || user.email,
+      });
+      showToast(
+        `Berhasil impor ${result.createdMembers} anggota, ${result.createdTransactions} transaksi, dan ${result.createdPayments} iuran bulanan.`
+      );
+    } catch (err) {
+      showToast(parseFirestoreErrorMessage(err), 'error');
+    } finally {
+      setImportingCsv(false);
+    }
+  };
 
   // Build monthly time-series from real Firestore transactions
   const monthlySeries = useMemo(() => {
@@ -234,6 +265,43 @@ export function DashboardPage({ onNavigate, onQuickAction }: DashboardPageProps)
           </button>
         </div>
       </div>
+
+      {/* One-time CSV Import Banner (shown only to write admins before import) */}
+      {canWrite && !dataLoading && !hasCsvImported && (
+        <div className="bg-[#FAFDF7] border border-[#BEF264] rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#ECF7D9] text-[#365314] flex items-center justify-center shrink-0">
+              <Upload className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="text-sm font-bold text-[#365314]">
+                Data Buku Kas Remako Daboribo 2026 Siap Diimpor
+              </h3>
+              <p className="text-xs text-[#4B5563] mt-0.5 leading-relaxed">
+                Masukkan seluruh <strong>37 anggota</strong>, <strong>70 transaksi</strong>, dan rekap alokasi iuran 12 bulan dari file CSV ke database Firestore tanpa duplikasi.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={importingCsv}
+            onClick={handleQuickCsvImport}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#65A30D] hover:bg-[#365314] text-white text-xs font-semibold rounded-xl transition-colors cursor-pointer disabled:opacity-60 shrink-0 whitespace-nowrap"
+          >
+            {importingCsv ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                Mengimpor...
+              </>
+            ) : (
+              <>
+                <Upload className="w-3.5 h-3.5" />
+                Impor Semua Data
+              </>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* KPI Stat Cards */}
       <div
