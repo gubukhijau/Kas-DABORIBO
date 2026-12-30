@@ -56,19 +56,45 @@ export function MembersPage() {
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return members.filter((m) => {
-      if (statusFilter && m.status !== statusFilter) return false;
-      if (q) {
-        return (
-          m.fullName.toLowerCase().includes(q) ||
-          m.memberCode.toLowerCase().includes(q) ||
-          m.whatsapp.toLowerCase().includes(q) ||
-          m.address.toLowerCase().includes(q)
-        );
-      }
-      return true;
+    const scoreMap = new Map<string, { lunasCount: number; totalPaid: number }>();
+
+    members.forEach((m) => {
+      const normalizedName = m.fullName.trim().toLowerCase();
+      let lunasCount = 0;
+      let totalPaid = 0;
+      payments.forEach((p) => {
+        if (
+          p.memberId === m.id ||
+          (!p.memberId && p.payerName.trim().toLowerCase() === normalizedName)
+        ) {
+          totalPaid += Number(p.amountPaid) || 0;
+          if (p.status === 'Lunas') lunasCount += 1;
+        }
+      });
+      scoreMap.set(m.id, { lunasCount, totalPaid });
     });
-  }, [members, search, statusFilter]);
+
+    return members
+      .filter((m) => {
+        if (statusFilter && m.status !== statusFilter) return false;
+        if (q) {
+          return (
+            m.fullName.toLowerCase().includes(q) ||
+            m.memberCode.toLowerCase().includes(q) ||
+            m.whatsapp.toLowerCase().includes(q) ||
+            m.address.toLowerCase().includes(q)
+          );
+        }
+        return true;
+      })
+      .sort((a, b) => {
+        const scoreA = scoreMap.get(a.id) || { lunasCount: 0, totalPaid: 0 };
+        const scoreB = scoreMap.get(b.id) || { lunasCount: 0, totalPaid: 0 };
+        if (scoreB.lunasCount !== scoreA.lunasCount) return scoreB.lunasCount - scoreA.lunasCount;
+        if (scoreB.totalPaid !== scoreA.totalPaid) return scoreB.totalPaid - scoreA.totalPaid;
+        return a.fullName.localeCompare(b.fullName, 'id');
+      });
+  }, [members, payments, search, statusFilter]);
 
   const openAdd = () => {
     setEditing(null);

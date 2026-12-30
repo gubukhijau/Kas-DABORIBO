@@ -771,7 +771,7 @@ export function PublicReportPage({ isAdminSignedIn, onOpenAdmin }: PublicReportP
         <section id="daftar-iuran-anggota" className="scroll-mt-24">
           <SectionCard
             title="Daftar Anggota & Rincian Tanggal Bayar Iuran"
-            subtitle={`Total ${publicMembers.length} anggota terdaftar · Klik kotak bulan atau tombol rincian untuk melihat tanggal pembayaran iuran`}
+            subtitle={`Total ${publicMembers.length} anggota · Diurutkan seperti klasemen dari iuran terbanyak & lunas`}
             noPadding
             right={
               <div className="flex flex-wrap items-center gap-2 no-print">

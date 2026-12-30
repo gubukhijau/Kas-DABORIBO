@@ -139,6 +139,7 @@ export function MemberDuesMatrix({
       });
 
       let paidMonthsCount = 0;
+      let partialMonthsCount = 0;
       let totalPaidYear = 0;
 
       cells.forEach((cell) => {
@@ -151,6 +152,7 @@ export function MemberDuesMatrix({
             paidMonthsCount += 1;
           } else if (cell.paid > 0) {
             cell.status = 'sebagian';
+            partialMonthsCount += 1;
           }
           const latestPaid = cell.payments
             .filter((p) => p.amountPaid > 0 && p.paymentDate)
@@ -167,10 +169,16 @@ export function MemberDuesMatrix({
         member,
         cells,
         paidMonthsCount,
+        partialMonthsCount,
         missingMonths,
         totalPaidYear,
         remainingAmount,
       };
+    }).sort((a, b) => {
+      if (b.paidMonthsCount !== a.paidMonthsCount) return b.paidMonthsCount - a.paidMonthsCount;
+      if (b.totalPaidYear !== a.totalPaidYear) return b.totalPaidYear - a.totalPaidYear;
+      if (b.partialMonthsCount !== a.partialMonthsCount) return b.partialMonthsCount - a.partialMonthsCount;
+      return a.member.fullName.localeCompare(b.member.fullName, 'id');
     });
   }, [members, year, monthlyTargetAmount]);
 
@@ -230,24 +238,45 @@ export function MemberDuesMatrix({
           </thead>
 
           <tbody className="divide-y divide-[#F3F4F6]">
-            {computedRows.map(({ member, cells, paidMonthsCount, missingMonths, totalPaidYear, remainingAmount }) => (
+            {computedRows.map(
+              ({ member, cells, paidMonthsCount, missingMonths, totalPaidYear, remainingAmount }, index) => {
+                const rank = index + 1;
+                const hasPayment = paidMonthsCount > 0 || totalPaidYear > 0;
+                const rankStyle =
+                  hasPayment && rank === 1
+                    ? 'bg-[#365314] text-[#A3E635] border border-[#365314]'
+                    : hasPayment && rank === 2
+                    ? 'bg-[#65A30D] text-white border border-[#65A30D]'
+                    : hasPayment && rank === 3
+                    ? 'bg-[#ECF7D9] text-[#365314] border border-[#BEF264]'
+                    : 'bg-[#F3F4F6] text-[#6B7280] border border-[#E5E7EB]';
+
+                return (
               <tr key={member.id} className="hover:bg-[#F8FAF7] transition-colors group">
-                {/* Member Name & Compact Meta */}
+                {/* Member Rank, Name & Compact Meta */}
                 <td className="px-5 py-3.5 sticky left-0 bg-white group-hover:bg-[#F8FAF7] transition-colors z-10">
                   <button
                     type="button"
                     onClick={() => onViewMember(member.id)}
-                    className="text-left cursor-pointer group/name focus:outline-none"
+                    className="flex items-center gap-2.5 text-left cursor-pointer group/name focus:outline-none"
                   >
-                    <p className="text-sm font-semibold text-[#1F2937] group-hover/name:text-[#365314] leading-snug truncate max-w-[190px] transition-colors">
-                      {member.fullName}
-                    </p>
-                    <div className="flex items-center gap-1.5 mt-1 text-[11px] text-[#6B7280] tabular-nums">
-                      <span className="font-medium text-[#365314]">
-                        {member.status === 'Aktif' ? 'Anggota' : 'Nonaktif'}
-                      </span>
-                      <span aria-hidden="true">·</span>
-                      <span>{paidMonthsCount}/12 Bln</span>
+                    <span
+                      title={`Peringkat ${rank}`}
+                      className={`w-6 h-6 rounded-lg text-[11px] font-bold tabular-nums flex items-center justify-center shrink-0 ${rankStyle}`}
+                    >
+                      {rank}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-[#1F2937] group-hover/name:text-[#365314] leading-snug truncate max-w-[165px] transition-colors">
+                        {member.fullName}
+                      </p>
+                      <div className="flex items-center gap-1.5 mt-0.5 text-[11px] text-[#6B7280] tabular-nums">
+                        <span className="font-medium text-[#365314]">
+                          {member.status === 'Aktif' ? 'Anggota' : 'Nonaktif'}
+                        </span>
+                        <span aria-hidden="true">·</span>
+                        <span>{paidMonthsCount}/12 Bln</span>
+                      </div>
                     </div>
                   </button>
                 </td>
@@ -359,7 +388,9 @@ export function MemberDuesMatrix({
                   </div>
                 </td>
               </tr>
-            ))}
+                );
+              }
+            )}
           </tbody>
         </table>
       </div>
