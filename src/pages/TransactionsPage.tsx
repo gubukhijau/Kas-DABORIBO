@@ -101,6 +101,13 @@ export function TransactionsPage({ mode, onModeChange }: TransactionsPageProps) 
     try {
       try {
         await deleteDoc(doc(db, 'transactions', deleting.id));
+        if (deleting.paymentId) {
+          try {
+            await deleteDoc(doc(db, 'payments', deleting.paymentId));
+          } catch {
+            // Non-fatal if linked payment was already removed
+          }
+        }
       } catch (err) {
         handleFirestoreError(err, OperationType.DELETE, `transactions/${deleting.id}`);
       }

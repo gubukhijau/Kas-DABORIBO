@@ -13,6 +13,7 @@ import {
   LayoutGrid,
   Table2,
   FileDown,
+  RefreshCw,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { useToast } from '../components/Toast';
@@ -29,11 +30,15 @@ import { formatDateID, formatRupiah, generateCode, todayISO } from '../lib/forma
 import { clampString, VALIDATION_LIMITS } from '../lib/validation';
 import { logAuditEvent } from '../lib/audit';
 import { exportMembersMatrixToPDF } from '../lib/exports';
+import {
+  findUnlinkedIuranTransactions,
+  syncUnlinkedIuranTransactions,
+} from '../lib/iuranSync';
 import { MemberDuesMatrix, type MatrixMemberRow } from '../components/MemberDuesMatrix';
 import type { MemberRecord, MemberStatus } from '../types';
 
 export function MembersPage() {
-  const { members, payments, dues, user, adminProfile, canWrite, settings } = useApp();
+  const { members, payments, dues, transactions, categories, user, adminProfile, canWrite, settings } = useApp();
   const { showToast } = useToast();
 
   const [search, setSearch] = useState('');
@@ -56,6 +61,12 @@ export function MembersPage() {
   const [deleting, setDeleting] = useState<MemberRecord | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
+  const [syncingIuran, setSyncingIuran] = useState(false);
+
+  const unlinkedIuran = useMemo(
+    () => findUnlinkedIuranTransactions(transactions, categories, payments, members),
+    [transactions, categories, payments, members]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -296,6 +307,33 @@ export function MembersPage() {
     }
   };
 
+  const handleSyncIuran = async () => {
+    if (!user?.email) return;
+    setSyncingIuran(true);
+    try {
+      const res = await syncUnlinkedIuranTransactions({
+        transactions,
+        categories,
+        members,
+        dues,
+        payments,
+        adminEmail: user.email,
+        adminName: adminProfile?.name || user.displayName || user.email,
+      });
+      if (res.syncedTransactions > 0) {
+        showToast(
+          `Sinkron berhasil: ${res.syncedTransactions} transaksi iuran masuk ke Data Iuran & Klasemen (${res.createdMembers} anggota baru).`
+        );
+      } else {
+        showToast('Semua transaksi iuran sudah tersinkronisasi.');
+      }
+    } catch (err) {
+      showToast(parseFirestoreErrorMessage(err), 'error');
+    } finally {
+      setSyncingIuran(false);
+    }
+  };
+
   if (!settings.enableMembers) {
     return (
       <SectionCard>
@@ -318,6 +356,17 @@ export function MembersPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {canWrite && unlinkedIuran.length > 0 && (
+            <button
+              type="button"
+              onClick={handleSyncIuran}
+              disabled={syncingIuran}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-[#F0F9DE] border border-[#BEF264] hover:bg-[#E4F4C5] text-[#365314] text-xs font-semibold rounded-xl cursor-pointer disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingIuran ? 'animate-spin' : ''}`} />
+              Sinkronkan Iuran ({unlinkedIuran.length})
+            </button>
+          )}
           <button
             type="button"
             onClick={handleExportPdf}

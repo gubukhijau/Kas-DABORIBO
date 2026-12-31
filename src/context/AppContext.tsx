@@ -26,6 +26,10 @@ import { emailToAdminId, todayISO } from '../lib/format';
 import { buildDefaultSettings, DEFAULT_CATEGORIES } from '../lib/defaults';
 import { logAuditEvent } from '../lib/audit';
 import { reconcilePublicData } from '../lib/publicSync';
+import {
+  findUnlinkedIuranTransactions,
+  syncUnlinkedIuranTransactions,
+} from '../lib/iuranSync';
 import type {
   Administrator,
   AppSettings,
@@ -349,7 +353,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     // Payments
     unsubscribers.push(
       onSnapshot(
-        query(collection(db, 'payments'), orderBy('paymentDate', 'desc'), limit(500)),
+        query(collection(db, 'payments'), orderBy('paymentDate', 'desc'), limit(1000)),
         (snap) => {
           setPayments(snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<PaymentRecord, 'id'>) })));
         },
@@ -532,6 +536,47 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     return () => window.clearTimeout(timer);
   }, [authStatus, canWrite, dataLoading, settings, transactions, categories, members, dues, payments]);
+
+  // Automatically backfill any unlinked Iuran income transactions (e.g., recorded before auto-sync)
+  const syncedIuranSigRef = useRef<string>('');
+  const syncingIuranRef = useRef<boolean>(false);
+  useEffect(() => {
+    if (authStatus !== 'authorized' || !canWrite || dataLoading || !user?.email) return;
+    if (categories.length === 0 || syncingIuranRef.current) return;
+
+    const unlinked = findUnlinkedIuranTransactions(transactions, categories, payments, members);
+    if (unlinked.length === 0) return;
+
+    const sig = unlinked
+      .map((t) => `${t.id}:${t.amount}:${t.date}`)
+      .sort()
+      .join('|');
+    if (sig === syncedIuranSigRef.current) return;
+
+    const timer = window.setTimeout(() => {
+      if (syncingIuranRef.current) return;
+      syncingIuranRef.current = true;
+      syncedIuranSigRef.current = sig;
+      syncUnlinkedIuranTransactions({
+        transactions,
+        categories,
+        members,
+        dues,
+        payments,
+        adminEmail: user.email!,
+        adminName: adminProfile?.name || user.displayName || user.email!,
+      })
+        .catch((err) => {
+          console.warn('Auto-sync unlinked iuran failed:', err);
+          syncedIuranSigRef.current = '';
+        })
+        .finally(() => {
+          syncingIuranRef.current = false;
+        });
+    }, 1500);
+
+    return () => window.clearTimeout(timer);
+  }, [authStatus, canWrite, dataLoading, user, adminProfile, transactions, categories, members, dues, payments]);
 
   return (
     <AppContext.Provider
